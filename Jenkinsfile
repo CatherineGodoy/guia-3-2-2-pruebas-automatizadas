@@ -9,8 +9,9 @@ pipeline {
     stages {
         stage('Build') {
             steps {
-                echo 'Instalando dependencias de la aplicación Flask'
+                echo 'Instalando dependencias de Flask'
                 sh '''
+                    rm -rf .deps reports-security
                     mkdir -p .deps reports-security
                     python3 -m pip install --disable-pip-version-check --target .deps -r requirements.txt
                     python3 -m py_compile app.py
@@ -44,7 +45,7 @@ pipeline {
 
                 dependencyCheck(
                     odcInstallation: 'DependencyCheck',
-                    additionalArguments: '--scan . --format HTML,XML --out reports-security/dependency-check'
+                    additionalArguments: '--scan requirements.txt --format ALL --out reports-security/dependency-check'
                 )
 
                 dependencyCheckPublisher(
@@ -58,7 +59,17 @@ pipeline {
                 echo 'Iniciando la aplicación para la prueba dinámica'
                 sh '''
                     nohup env PYTHONPATH=.deps python3 app.py > app.log 2>&1 &
-                    python3 -c 'import time, urllib.request; url="http://127.0.0.1:5000/hello?name=TEST"; exec("for i in range(30):\\n try:\\n  r=urllib.request.urlopen(url, timeout=2); print(r.read().decode()); break\\n except Exception:\\n  time.sleep(2)\\nelse:\\n raise SystemExit(\\"La aplicación no respondió\\")")'
+                    i=0
+                    until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:5000/hello?name=TEST", timeout=2)' ; do
+                        i=$((i + 1))
+                        if [ "$i" -ge 30 ]; then
+                            cat app.log
+                            echo "La aplicación no respondió"
+                            exit 1
+                        fi
+                        sleep 2
+                    done
+                    echo "Aplicación disponible en el puerto 5000"
                 '''
             }
         }
@@ -67,7 +78,7 @@ pipeline {
             steps {
                 echo 'Ejecutando análisis dinámico con OWASP ZAP'
                 sh '''
-                    python3 - <<'PY'
+python3 - <<'PY'
 import json
 import time
 import urllib.parse
@@ -100,7 +111,7 @@ with open("reports-security/zap-report.html", "wb") as report:
 with open("reports-security/zap-alerts.json", "wb") as alerts:
     alerts.write(api("/JSON/core/view/alerts/", {"baseurl": target}))
 
-print("Análisis ZAP terminado. Informes guardados en reports-security/")
+print("Análisis ZAP terminado; informes guardados en reports-security/")
 PY
                 '''
             }
