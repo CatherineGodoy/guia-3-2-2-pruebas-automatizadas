@@ -45,6 +45,7 @@ pipeline {
 
                 dependencyCheck(
                     odcInstallation: 'DependencyCheck',
+                    nvdCredentialsId: 'nvd-api-key',
                     additionalArguments: '--scan requirements.txt --format ALL --out reports-security/dependency-check'
                 )
 
