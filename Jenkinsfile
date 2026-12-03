@@ -23,7 +23,8 @@ pipeline {
             steps {
                 echo 'Probando la ruta /hello'
                 sh '''
-                    PYTHONPATH=.deps python3 -c 'from app import app; client = app.test_client(); r = client.get("/hello?name=TEST"); assert r.status_code == 200; assert b"TEST" in r.data; print("Ruta /hello OK")'
+                    PYTHONPATH=.deps python3 -c 'from app import app; client = app.test_client(); r = client.get("/hello?name=TEST"); assert r.status_code == 200; assert b"TEST" in r.data; 
+                    print("Ruta /hello OK")'
                 '''
             }
         }
